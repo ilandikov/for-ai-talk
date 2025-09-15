@@ -19,11 +19,20 @@ function makeEvent(partial: Partial<CalendarEvent> = {}): CalendarEvent {
   };
 }
 
+function testEventCreation({existingEvents, newEvent, expectedResponse}: {existingEvents: CalendarEvent[], newEvent: CalendarEvent, expectedResponse: string}) {
+    const actualResponse = scheduleEvent(existingEvents, newEvent);
+    expect(actualResponse).toBe(expectedResponse);
+}
+
 describe("scheduleEvent", () => {
   it("returns 'invalid time range' when end <= start", () => {
     const events: CalendarEvent[] = [];
-    const res1 = scheduleEvent(events, makeEvent({ start: atHour(10), end: atHour(10) }));
-    expect(res1).toBe("invalid time range");
+
+    testEventCreation({ existingEvents: events, newEvent: makeEvent({
+        start: atHour(10),
+        end: atHour(10)
+    }), expectedResponse: "invalid time range"});
+
     const res2 = scheduleEvent(events, makeEvent({ start: atHour(12), end: atHour(11) }));
     expect(res2).toBe("invalid time range");
     expect(events.length).toBe(0);
@@ -33,7 +42,11 @@ describe("scheduleEvent", () => {
     const events: CalendarEvent[] = [];
     const res = scheduleEvent(events, makeEvent({ start: atHour(9), end: atHour(10) }));
     expect(res).toBe("scheduled");
-    expect(events.length).toBe(1);
+    expect(events).toEqual([{
+        end: new Date('2025-01-01T04:00:00.000Z'),
+        start: new Date('2025-01-01T03:00:00.000Z'),
+        title: 'Event',
+  },]);
   });
 
   it("returns 'outside working hours' if start < 8 or end > 22", () => {
