@@ -226,7 +226,7 @@ describe('scheduleEvent', () => {
     expect(events).toEqual([low_10_to_12, normal_11_to_13])
   })
 
-  it('enforces Main Hall location exclusivity for offline events', () => {
+  it('blocks overlapping offline events in Main Hall even when allowConflict=true', () => {
     const events: CalendarEvent[] = [mainHallExisting]
 
     testEventCreation({
@@ -235,7 +235,12 @@ describe('scheduleEvent', () => {
       allowConflict: true,
       expectedResponse: 'location busy: Main Hall',
     })
+
     expect(events).toEqual([mainHallExisting])
+  })
+
+  it('allows overlapping online events in Main Hall', () => {
+    const events: CalendarEvent[] = [mainHallExisting]
 
     testEventCreation({
       existingEvents: events,
@@ -243,7 +248,12 @@ describe('scheduleEvent', () => {
       allowConflict: true,
       expectedResponse: 'scheduled',
     })
+
     expect(events).toEqual([mainHallExisting, mainHallOnline])
+  })
+
+  it('allows overlapping offline events in different locations', () => {
+    const events: CalendarEvent[] = [mainHallExisting]
 
     testEventCreation({
       existingEvents: events,
@@ -251,22 +261,19 @@ describe('scheduleEvent', () => {
       allowConflict: true,
       expectedResponse: 'scheduled',
     })
-    expect(events).toEqual([
-      mainHallExisting,
-      mainHallOnline,
-      room_11_to_13_offline,
-    ])
+
+    expect(events).toEqual([mainHallExisting, room_11_to_13_offline])
+  })
+
+  it('allows non-overlapping offline events in Main Hall', () => {
+    const events: CalendarEvent[] = [mainHallExisting]
 
     testEventCreation({
       existingEvents: events,
       newEvent: mainHall_13_to_14,
       expectedResponse: 'scheduled',
     })
-    expect(events).toEqual([
-      mainHallExisting,
-      mainHallOnline,
-      room_11_to_13_offline,
-      mainHall_13_to_14,
-    ])
+
+    expect(events).toEqual([mainHallExisting, mainHall_13_to_14])
   })
 })
