@@ -24,12 +24,14 @@ function testEventCreation({
   existingEvents,
   newEvent,
   expectedResponse,
+  allowConflict,
 }: {
   existingEvents: CalendarEvent[]
   newEvent: CalendarEvent
   expectedResponse: string
+  allowConflict?: boolean
 }) {
-  const actualResponse = scheduleEvent(existingEvents, newEvent)
+  const actualResponse = scheduleEvent(existingEvents, newEvent, allowConflict)
   expect(actualResponse).toBe(expectedResponse)
 }
 
@@ -39,28 +41,28 @@ describe('scheduleEvent', () => {
 
     testEventCreation({
       existingEvents: events,
-      newEvent: makeEvent({
-        start: atHour(10),
-        end: atHour(10),
-      }),
+      newEvent: makeEvent({ start: atHour(10), end: atHour(10) }),
       expectedResponse: 'invalid time range',
     })
 
-    const res2 = scheduleEvent(
-      events,
-      makeEvent({ start: atHour(12), end: atHour(11) }),
-    )
-    expect(res2).toBe('invalid time range')
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({ start: atHour(12), end: atHour(11) }),
+      expectedResponse: 'invalid time range',
+    })
+
     expect(events.length).toBe(0)
   })
 
   it('schedules an event with no conflicts within working hours', () => {
     const events: CalendarEvent[] = []
-    const res = scheduleEvent(
-      events,
-      makeEvent({ start: atHour(9), end: atHour(10) }),
-    )
-    expect(res).toBe('scheduled')
+
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({ start: atHour(9), end: atHour(10) }),
+      expectedResponse: 'scheduled',
+    })
+
     expect(events).toEqual([
       {
         end: new Date('2025-01-01T04:00:00.000Z'),
@@ -70,18 +72,21 @@ describe('scheduleEvent', () => {
     ])
   })
 
-  it("returns 'outside working hours' if start < 8 or end > 22", () => {
+  it('should not schedule event outside of working hours', () => {
     const events: CalendarEvent[] = []
-    const early = scheduleEvent(
-      events,
-      makeEvent({ start: atHour(7), end: atHour(9) }),
-    )
-    expect(early).toBe('outside working hours')
-    const late = scheduleEvent(
-      events,
-      makeEvent({ start: atHour(21), end: atHour(23) }),
-    )
-    expect(late).toBe('outside working hours')
+
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({ start: atHour(7), end: atHour(9) }),
+      expectedResponse: 'outside working hours',
+    })
+
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({ start: atHour(21), end: atHour(23) }),
+      expectedResponse: 'outside working hours',
+    })
+
     expect(events.length).toBe(0)
   })
 
@@ -89,12 +94,13 @@ describe('scheduleEvent', () => {
     const events: CalendarEvent[] = [
       makeEvent({ title: 'existing', start: atHour(10), end: atHour(12) }),
     ]
-    const res = scheduleEvent(
-      events,
-      makeEvent({ start: atHour(11), end: atHour(13) }),
-    )
-    expect(res).toBe('conflict with existing')
-    // not added
+
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({ start: atHour(11), end: atHour(13) }),
+      expectedResponse: 'conflict with existing',
+    })
+
     expect(events.length).toBe(1)
   })
 
@@ -102,12 +108,14 @@ describe('scheduleEvent', () => {
     const events: CalendarEvent[] = [
       makeEvent({ title: 'existing', start: atHour(10), end: atHour(12) }),
     ]
-    const res = scheduleEvent(
-      events,
-      makeEvent({ title: 'new', start: atHour(11), end: atHour(13) }),
-      true,
-    )
-    expect(res).toBe('scheduled')
+
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({ title: 'new', start: atHour(11), end: atHour(13) }),
+      expectedResponse: 'scheduled',
+      allowConflict: true,
+    })
+
     expect(events.length).toBe(2)
   })
 
@@ -120,16 +128,18 @@ describe('scheduleEvent', () => {
         priority: 'normal',
       }),
     ]
-    const res = scheduleEvent(
-      events,
-      makeEvent({
+
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({
         title: 'highB',
         start: atHour(11),
         end: atHour(13),
         priority: 'high',
       }),
-    )
-    expect(res).toBe('scheduled')
+      expectedResponse: 'scheduled',
+    })
+
     expect(events.length).toBe(2)
   })
 
@@ -142,16 +152,18 @@ describe('scheduleEvent', () => {
         priority: 'high',
       }),
     ]
-    const res = scheduleEvent(
-      events,
-      makeEvent({
+
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({
         title: 'normalB',
         start: atHour(11),
         end: atHour(13),
         priority: 'normal',
       }),
-    )
-    expect(res).toBe('conflict with highA')
+      expectedResponse: 'conflict with highA',
+    })
+
     expect(events.length).toBe(1)
   })
 
@@ -164,16 +176,18 @@ describe('scheduleEvent', () => {
         priority: 'low',
       }),
     ]
-    const res = scheduleEvent(
-      events,
-      makeEvent({
+
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({
         title: 'normalB',
         start: atHour(11),
         end: atHour(13),
         priority: 'normal',
       }),
-    )
-    expect(res).toBe('scheduled')
+      expectedResponse: 'scheduled',
+    })
+
     expect(events.length).toBe(2)
   })
 
@@ -188,64 +202,59 @@ describe('scheduleEvent', () => {
       }),
     ]
 
-    // Overlapping offline Main Hall should be blocked
-    const res1 = scheduleEvent(
-      events,
-      makeEvent({
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({
         title: 'new',
         start: atHour(11),
         end: atHour(13),
         location: 'Main Hall',
         isOnline: false,
       }),
-      // Bypass generic conflict to exercise location rule
-      true,
-    )
-    expect(res1).toBe('location busy: Main Hall')
+      allowConflict: true,
+      expectedResponse: 'location busy: Main Hall',
+    })
     expect(events.length).toBe(1)
 
-    // Online event in Main Hall should not trigger the exclusive check
-    const res2 = scheduleEvent(
-      events,
-      makeEvent({
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({
         title: 'online',
         start: atHour(11),
         end: atHour(13),
         location: 'Main Hall',
         isOnline: true,
       }),
-      true,
-    )
-    expect(res2).toBe('scheduled')
+      allowConflict: true,
+      expectedResponse: 'scheduled',
+    })
     expect(events.length).toBe(2)
 
-    // Different location overlapping should be allowed
-    const res3 = scheduleEvent(
-      events,
-      makeEvent({
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({
         title: 'other room',
         start: atHour(11),
         end: atHour(13),
         location: 'Room B',
         isOnline: false,
       }),
-      true,
-    )
-    expect(res3).toBe('scheduled')
+      allowConflict: true,
+      expectedResponse: 'scheduled',
+    })
     expect(events.length).toBe(3)
 
-    // Non-overlapping offline Main Hall should be allowed
-    const res4 = scheduleEvent(
-      events,
-      makeEvent({
+    testEventCreation({
+      existingEvents: events,
+      newEvent: makeEvent({
         title: 'later main hall',
         start: atHour(13),
         end: atHour(14),
         location: 'Main Hall',
         isOnline: false,
       }),
-    )
-    expect(res4).toBe('scheduled')
+      expectedResponse: 'scheduled',
+    })
     expect(events.length).toBe(4)
   })
 })
