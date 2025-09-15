@@ -51,7 +51,7 @@ describe('scheduleEvent', () => {
       expectedResponse: 'invalid time range',
     })
 
-    expect(events.length).toBe(0)
+    expect(events).toEqual([])
   })
 
   it('schedules an event with no conflicts within working hours', () => {
@@ -87,7 +87,7 @@ describe('scheduleEvent', () => {
       expectedResponse: 'outside working hours',
     })
 
-    expect(events.length).toBe(0)
+    expect(events).toEqual([])
   })
 
   it('detects conflict when overlapping and allowConflict=false', () => {
@@ -101,7 +101,13 @@ describe('scheduleEvent', () => {
       expectedResponse: 'conflict with existing',
     })
 
-    expect(events.length).toBe(1)
+    expect(events).toEqual([
+      {
+        title: 'existing',
+        start: atHour(10),
+        end: atHour(12),
+      },
+    ])
   })
 
   it('allows overlap when allowConflict=true', () => {
@@ -116,7 +122,18 @@ describe('scheduleEvent', () => {
       allowConflict: true,
     })
 
-    expect(events.length).toBe(2)
+    expect(events).toEqual([
+      {
+        title: 'existing',
+        start: atHour(10),
+        end: atHour(12),
+      },
+      {
+        title: 'new',
+        start: atHour(11),
+        end: atHour(13),
+      },
+    ])
   })
 
   it('allows higher priority event to overwrite lower priority (no allowConflict)', () => {
@@ -140,7 +157,20 @@ describe('scheduleEvent', () => {
       expectedResponse: 'scheduled',
     })
 
-    expect(events.length).toBe(2)
+    expect(events).toEqual([
+      {
+        title: 'normalA',
+        start: atHour(10),
+        end: atHour(12),
+        priority: 'normal',
+      },
+      {
+        title: 'highB',
+        start: atHour(11),
+        end: atHour(13),
+        priority: 'high',
+      },
+    ])
   })
 
   it('blocks when existing is high and new is normal (no allowConflict)', () => {
@@ -164,7 +194,14 @@ describe('scheduleEvent', () => {
       expectedResponse: 'conflict with highA',
     })
 
-    expect(events.length).toBe(1)
+    expect(events).toEqual([
+      {
+        title: 'highA',
+        start: atHour(10),
+        end: atHour(12),
+        priority: 'high',
+      },
+    ])
   })
 
   it('allows normal to overwrite low (no allowConflict)', () => {
@@ -188,7 +225,20 @@ describe('scheduleEvent', () => {
       expectedResponse: 'scheduled',
     })
 
-    expect(events.length).toBe(2)
+    expect(events).toEqual([
+      {
+        title: 'lowA',
+        start: atHour(10),
+        end: atHour(12),
+        priority: 'low',
+      },
+      {
+        title: 'normalB',
+        start: atHour(11),
+        end: atHour(13),
+        priority: 'normal',
+      },
+    ])
   })
 
   it('enforces Main Hall location exclusivity for offline events', () => {
@@ -214,7 +264,15 @@ describe('scheduleEvent', () => {
       allowConflict: true,
       expectedResponse: 'location busy: Main Hall',
     })
-    expect(events.length).toBe(1)
+    expect(events).toEqual([
+      {
+        title: 'existing',
+        start: atHour(10),
+        end: atHour(12),
+        location: 'Main Hall',
+        isOnline: false,
+      },
+    ])
 
     testEventCreation({
       existingEvents: events,
@@ -228,7 +286,22 @@ describe('scheduleEvent', () => {
       allowConflict: true,
       expectedResponse: 'scheduled',
     })
-    expect(events.length).toBe(2)
+    expect(events).toEqual([
+      {
+        title: 'existing',
+        start: atHour(10),
+        end: atHour(12),
+        location: 'Main Hall',
+        isOnline: false,
+      },
+      {
+        title: 'online',
+        start: atHour(11),
+        end: atHour(13),
+        location: 'Main Hall',
+        isOnline: true,
+      },
+    ])
 
     testEventCreation({
       existingEvents: events,
@@ -242,7 +315,29 @@ describe('scheduleEvent', () => {
       allowConflict: true,
       expectedResponse: 'scheduled',
     })
-    expect(events.length).toBe(3)
+    expect(events).toEqual([
+      {
+        title: 'existing',
+        start: atHour(10),
+        end: atHour(12),
+        location: 'Main Hall',
+        isOnline: false,
+      },
+      {
+        title: 'online',
+        start: atHour(11),
+        end: atHour(13),
+        location: 'Main Hall',
+        isOnline: true,
+      },
+      {
+        title: 'other room',
+        start: atHour(11),
+        end: atHour(13),
+        location: 'Room B',
+        isOnline: false,
+      },
+    ])
 
     testEventCreation({
       existingEvents: events,
@@ -255,6 +350,35 @@ describe('scheduleEvent', () => {
       }),
       expectedResponse: 'scheduled',
     })
-    expect(events.length).toBe(4)
+    expect(events).toEqual([
+      {
+        title: 'existing',
+        start: atHour(10),
+        end: atHour(12),
+        location: 'Main Hall',
+        isOnline: false,
+      },
+      {
+        title: 'online',
+        start: atHour(11),
+        end: atHour(13),
+        location: 'Main Hall',
+        isOnline: true,
+      },
+      {
+        title: 'other room',
+        start: atHour(11),
+        end: atHour(13),
+        location: 'Room B',
+        isOnline: false,
+      },
+      {
+        title: 'later main hall',
+        start: atHour(13),
+        end: atHour(14),
+        location: 'Main Hall',
+        isOnline: false,
+      },
+    ])
   })
 })
