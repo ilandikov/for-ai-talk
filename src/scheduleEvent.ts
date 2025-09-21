@@ -25,7 +25,7 @@ export function scheduleEvent(
         // Higher priority can replace lower priority
         if (
           (newEvent.priority === 'high' && event.priority !== 'high') ||
-          (newEvent.priority === 'normal' && event.priority === 'low')
+          (newEvent.priority !== 'normal' && event.priority === 'low')
         ) {
           continue // allow overwrite
         }
